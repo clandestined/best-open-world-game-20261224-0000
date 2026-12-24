@@ -49,7 +49,7 @@
   var dustGeo = new THREE.BufferGeometry();
   dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
   var dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({
-    color: 0xe8d8b0, size: 1.5, transparent: true, opacity: 0.55, depthWrite: false }));
+    color: 0xe8d8b0, size: 2.3, transparent: true, opacity: 0.7, depthWrite: false }));
   dust.frustumCulled = false;
   scene.add(dust);
   var dustCursor = 0;
@@ -107,6 +107,9 @@
       if (nowHours <= EV.quest.parcelDeadline) {
         EV.quest.xp += 50;
         setTimeout(function () { EV.showToast('Delivered in time: +50 XP bonus.', 3); }, 500);
+      } else {
+        EV.quest.xp = Math.max(0, EV.quest.xp - 30);
+        setTimeout(function () { EV.showToast('Delivered late: -30 XP. The road was faster.', 3); }, 500);
       }
       EV.quest.parcelDeadline = 0;
     }
@@ -172,7 +175,7 @@
           EV.quest.carrying = offer.task.id;
           var dueRoute = EV.plotRoute(player.x, player.z, offer.task.target);
           EV.quest.parcelDeadline = clock.day * 24 + clock.hour +
-            dueRoute.metres / 520;   // about 31 km/h by road, with slack
+            dueRoute.metres / 1100;  // road pace with about 1.5x slack
           EV.showToast('Parcel aboard. Deliver it to ' +
             EV.LANDMARKS[offer.task.target].name + ' — road or shortcut?', 4);
           EV.soundDiscover();
@@ -237,8 +240,11 @@
     }
     // Structures block you on the ground; a good jump clears low walls,
     // and trunks and boulders from the scatter grid are solid too.
-    if (player.y - groundAt(x, z) < 5.5) {
+    var airHeight = player.y - groundAt(x, z);
+    if (airHeight < 5.5) {
       for (var i = 0; i < EV.colliders.length; i++) pushOut(EV.colliders[i]);
+    }
+    if (airHeight < 1.8) {   // a jump (apex 2.2 m) clears trunks and boulders
       var cx = Math.round(x / 24), cz = Math.round(z / 24);
       for (var gx = -1; gx <= 1; gx++) {
         for (var gz = -1; gz <= 1; gz++) {
@@ -265,7 +271,7 @@
     var slope = EV.slopeAt(player.x, player.z);
     if (player.stamina <= 0) player.exhausted = true;
     if (player.exhausted && player.stamina > 50) player.exhausted = false;
-    var wantSprint = axes.sprint && !player.exhausted && player.stamina > 2 && mag > 0;
+    var wantSprint = axes.sprint && !player.exhausted && player.stamina > 0 && mag > 0;
     var topSpeed = inWater ? 3.4 : (wantSprint ? 12.6 : 7.6);
     topSpeed *= Math.max(0.55, 1 - slope * 0.18);
     if (mag > 0) {
@@ -334,8 +340,8 @@
     var nz = player.z + d.z * player.speed * dt;
     var aheadSlope = (groundAt(player.x + d.x * 9, player.z + d.z * 9) -
       groundAt(player.x - d.x * 9, player.z - d.z * 9)) / 18;
-    if (aheadSlope > 0.85 && player.speed > 3) {
-      player.speed = Math.max(2.6, player.speed - dt * 16);
+    if (aheadSlope > 0.85 && player.speed > 0) {
+      player.speed = Math.max(0, player.speed - dt * 20);
       if (Math.random() < dt * 0.5) {
         EV.showToast('Too steep for the wind-cart. Find the road, or go on foot.', 2.4);
       }
@@ -521,13 +527,15 @@
       if (surveyTask && surveyTask.kind === 'survey') {
         var st = EV.LANDMARKS[surveyTask.target];
         if (Math.hypot(player.x - st.x, player.z - st.z) < 22) {
-          EV.quest.surveyLook += Math.abs(EV.input.lookDX) * 0.0052;
-          if (EV.quest.surveyLook >= Math.PI * 1.6) {
-            EV.quest.surveyLook = 0;
+          // Eight compass sectors must actually be looked at; wiggling
+          // the mouse back and forth in one direction proves nothing.
+          var sector = Math.floor(((cam.yaw % (Math.PI * 2)) + Math.PI * 2) /
+            (Math.PI / 4)) % 8;
+          EV.quest.surveySectors[sector] = true;
+          if (Object.keys(EV.quest.surveySectors).length >= 8) {
+            EV.quest.surveySectors = {};
             EV.completeTask(surveyTask, announceTask);
           }
-        } else {
-          EV.quest.surveyLook = Math.max(0, EV.quest.surveyLook - dt * 0.4);
         }
       }
     }
@@ -538,7 +546,7 @@
     tickWorldLife(dt);
     EV.tickHudTimers(dt);
     EV.tickTheme(dt);
-    var offer = EV.gameStarted && !player.mounted ? EV.interactOffer(player) : null;
+    var offer = EV.gameStarted ? EV.interactOffer(player) : null;
     if (!offer && EV.gameStarted && !player.mounted &&
         Math.hypot(player.x - cartState.x, player.z - cartState.z) < 13) {
       offer = { label: 'Press E — mount the wind-cart' };
@@ -592,6 +600,15 @@
       EV.refreshJournal();
     }
     if (s.banner && !forPhoto) EV.showBanner(s.banner[0], s.banner[1], 30);
+    if (EV.villagers && EV.villagers[2]) {
+      var companion = EV.villagers[2];
+      var side = dirOf(s.player.heading + Math.PI / 2);
+      companion.group.position.set(player.x + side.x * 7,
+        groundAt(player.x + side.x * 7, player.z + side.z * 7),
+        player.z + side.z * 7);
+      companion.tx = companion.group.position.x;
+      companion.tz = companion.group.position.z;
+    }
     // Settle camera and HUD in one frame, then hold the pose for the shutter.
     if (s.mounted) EV.keys.KeyW = true;
     for (var f = 0; f < 24; f++) stepGame(1 / 30);

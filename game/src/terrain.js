@@ -229,27 +229,40 @@
     roadCells = {};
     EV.ROADS.forEach(function (edge) {
       var a = EV.LANDMARKS[edge[0]], b = EV.LANDMARKS[edge[1]];
-      var steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 7);
+      var steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 5);
       for (var i = 0; i <= steps; i++) {
         var p = roadPoint(a, b, i / steps);
-        roadCells[Math.round(p.x / 11) + ':' + Math.round(p.z / 11)] = true;
+        var key = Math.round(p.x / 14) + ':' + Math.round(p.z / 14);
+        (roadCells[key] = roadCells[key] || []).push(p);
       }
     });
   }
-  function isOnRoad(x, z) {
+  function nearestRoadDistance(x, z) {
     if (!roadCells) buildRoadGrid();
-    var cx = Math.round(x / 11), cz = Math.round(z / 11);
+    var cx = Math.round(x / 14), cz = Math.round(z / 14);
+    var best = Infinity;
     for (var i = -1; i <= 1; i++) {
       for (var j = -1; j <= 1; j++) {
-        if (roadCells[(cx + i) + ':' + (cz + j)]) return true;
+        var cell = roadCells[(cx + i) + ':' + (cz + j)];
+        if (!cell) continue;
+        for (var k = 0; k < cell.length; k++) {
+          var d = Math.hypot(cell[k].x - x, cell[k].z - z);
+          if (d < best) best = d;
+        }
       }
     }
-    return false;
+    return best;
   }
+  EV.nearestRoadDistance = nearestRoadDistance;
+  function isOnRoad(x, z) { return nearestRoadDistance(x, z) <= 9; }
   EV.isOnRoad = isOnRoad;
   function surfaceAt(x, z) {
     var h = heightAt(x, z);
-    if (h < EV.WATER_LEVEL + 1.1 && isOnRoad(x, z)) return EV.WATER_LEVEL + 1.1;
+    // The plank causeway is 8.4 m wide; its surface exists only there,
+    // never as an invisible floor beside the bridge.
+    if (h < EV.WATER_LEVEL + 1.1 && nearestRoadDistance(x, z) <= 5.2) {
+      return EV.WATER_LEVEL + 1.1;
+    }
     return h;
   }
   EV.surfaceAt = surfaceAt;

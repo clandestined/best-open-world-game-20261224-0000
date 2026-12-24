@@ -118,7 +118,7 @@
       tasks.push({
         kind: 'survey', target: id,
         title: 'Survey the valley from ' + EV.LANDMARKS[id].name,
-        detail: 'Stand at the marker and press E to sketch every district you can see.'
+        detail: 'Stand at the marker and drag the mouse to scan the whole horizon.'
       });
     });
     tasks.forEach(function (t, i) { t.id = i; t.done = false; });
@@ -140,12 +140,39 @@
       remaining.forEach(function (t) {
         var anchor = EV.LANDMARKS[t.kind === 'delivery' ? t.from : t.target];
         var d = Math.hypot(anchor.x - here.x, anchor.z - here.z);
-        if (t.kind === 'beacon') d *= 0.82;   // beacons pull the tour outward
         if (d < bestD) { bestD = d; best = t; }
       });
       ordered.push(best);
       remaining.splice(remaining.indexOf(best), 1);
       here = EV.LANDMARKS[best.target];
+    }
+    // 2-opt pass: uncross the greedy tour so no leg zig-zags across the
+    // valley when a shorter ordering of the same tasks exists.
+    function anchorOf(t) { return EV.LANDMARKS[t.kind === 'delivery' ? t.from : t.target]; }
+    function tourLength(list) {
+      var total = 0, from = EV.LANDMARKS[8];
+      list.forEach(function (t) {
+        var a = anchorOf(t);
+        var end = EV.LANDMARKS[t.target];
+        total += Math.hypot(a.x - from.x, a.z - from.z);
+        total += Math.hypot(end.x - a.x, end.z - a.z);
+        from = end;
+      });
+      return total;
+    }
+    var improved = true, guard = 0;
+    while (improved && guard++ < 8) {
+      improved = false;
+      for (var i = 1; i < ordered.length - 1; i++) {
+        for (var j = i + 1; j < ordered.length; j++) {
+          var candidate = ordered.slice(0, i)
+            .concat(ordered.slice(i, j + 1).reverse(), ordered.slice(j + 1));
+          if (tourLength(candidate) < tourLength(ordered) - 1) {
+            ordered = candidate;
+            improved = true;
+          }
+        }
+      }
     }
     ordered.forEach(function (t, i) { t.id = i; });
     return ordered;

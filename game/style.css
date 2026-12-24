@@ -50,7 +50,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #87b7d9;
   border: 2px solid #8fe3c0; font: 700 16px Verdana, sans-serif; }
 #banner { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); text-align: center;
   pointer-events: none; text-shadow: 0 4px 18px rgba(0,0,0,.75); }
-#banner strong { display: block; font-size: 52px; letter-spacing: .06em; color: #ffe9bd; }
+#banner strong { display: block; font-size: 44px; letter-spacing: .06em; color: #ffe9bd; }
 #banner span { font: 700 17px Verdana, sans-serif; letter-spacing: .18em; color: #fff; }
 #toast { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%);
   padding: 11px 20px; border-radius: 12px; background: rgba(24,17,11,.92);

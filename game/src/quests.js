@@ -12,7 +12,7 @@
     discovered: {},          // landmark id -> true
     xp: 0,
     parcelDeadline: 0,       // game-clock hour the parcel is due
-    surveyLook: 0            // radians of horizon scanned for a survey
+    surveySectors: {}        // compass sectors scanned for a survey
   };
 
   function activeTask() {
@@ -144,9 +144,9 @@
     }
     if (task.kind === 'survey' &&
         Math.hypot(player.x - target.x, player.z - target.z) < 22) {
-      var pct = Math.min(100, Math.round(EV.quest.surveyLook / (Math.PI * 1.6) * 100));
-      return { label: pct > 0
-        ? 'Surveying ' + target.name + ' — keep turning to scan the horizon (' + pct + '%)'
+      var seen = Object.keys(EV.quest.surveySectors).length;
+      return { label: seen > 0
+        ? 'Surveying ' + target.name + ' — scan every direction (' + seen + ' / 8)'
         : 'Drag the mouse to scan the whole horizon from ' + target.name,
         task: task, survey: true };
     }

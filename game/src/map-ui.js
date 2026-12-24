@@ -49,6 +49,16 @@
 
   function drawRoute(ctx, route, project, width) {
     if (!route || route.points.length < 2) return;
+    ctx.strokeStyle = 'rgba(59,42,22,0.85)';
+    ctx.lineWidth = width + 3.4;
+    ctx.lineJoin = 'round';
+    ctx.setLineDash([9, 6]);
+    ctx.beginPath();
+    route.points.forEach(function (p, i) {
+      var m = project(p.x, p.z);
+      if (i === 0) ctx.moveTo(m[0], m[1]); else ctx.lineTo(m[0], m[1]);
+    });
+    ctx.stroke();
     ctx.strokeStyle = '#ffb02e';
     ctx.lineWidth = width;
     ctx.lineJoin = 'round';
@@ -193,9 +203,9 @@
       EV.quest.doneCount + ' / ' + EV.TASKS.length;
     // Show the active task plus its neighbours so the journal reads as a
     // journey, with the full 36 counted in the header.
-    var start = Math.max(0, Math.min(EV.TASKS.length - 10, (task ? task.id : 35) - 3));
+    var start = Math.max(0, Math.min(EV.TASKS.length - 8, (task ? task.id : 35) - 3));
     var html = '';
-    for (var i = start; i < Math.min(EV.TASKS.length, start + 10); i++) {
+    for (var i = start; i < Math.min(EV.TASKS.length, start + 8); i++) {
       var t = EV.TASKS[i];
       var cls = t.done ? 'done' : (task && t.id === task.id ? 'active' : '');
       var mark = t.done ? '✓ ' : (task && t.id === task.id ? '➤ ' : '· ');

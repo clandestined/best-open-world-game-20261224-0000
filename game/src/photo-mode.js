@@ -11,23 +11,23 @@
     cover: {
       player: { x: -112, z: 178, heading: 0.58 },
       cameraYaw: 0.58, cameraPitch: 0.24, cameraDist: 25,
-      hour: 9.4, doneTasks: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30],
+      hour: 9.4, doneTasks: [0,1,2,3,4,5,6,7,8,9,10,11],
       mounted: false,
-      cartAt: { x: -98, z: 166, heading: 0.95 }
+      cartAt: { x: -88, z: 156, heading: 0.95 }
     },
     // The parchment map: 9 district names, 24 landmark labels, gold route
     // plotted from the village to Emberpeak, task journal beside it.
     map: {
-      player: { x: -320, z: 320, heading: -2.2 },
-      cameraYaw: -2.2, cameraPitch: 0.4, cameraDist: 34,
-      hour: 10.2, doneTasks: [0, 1, 2, 3], mounted: false, carrying: true,
+      player: { x: -60, z: 60, heading: 0.4 },
+      cameraYaw: 0.4, cameraPitch: 0.4, cameraDist: 34,
+      hour: 10.2, doneTasks: [0,1,2,3,4,5,6,7,8,9,10,11], mounted: false,
       openMap: true
     },
     // Crossing Sunscar by wind-cart toward the Sunscar Gate, sail full.
     cart: {
       player: { x: 491, z: -79, heading: 1.84 },
       cameraYaw: 1.84, cameraPitch: 0.3, cameraDist: 36,
-      hour: 15.6, doneTasks: [0,1,2,3,4,5,6,7,8,9,10,11,12], mounted: true, carrying: true,
+      hour: 15.6, doneTasks: [0,1,2,3,4,5,6,7,8,9,10,11], mounted: true, carrying: true,
       speed: 11.5
     },
     // Dusk at Brinehaven: the lighthouse beacon just lit, beam in the sky,
@@ -35,8 +35,8 @@
     beacon: {
       player: { x: -648, z: 552, heading: -2.32 },
       cameraYaw: -2.32, cameraPitch: 0.32, cameraDist: 36,
-      hour: 18.15, doneTasks: [0, 1, 2, 3, 4], mounted: false,
-      banner: ['BRINEHAVEN LIGHTHOUSE', 'LIGHT THE BEACON · SECOND OF EIGHT']
+      hour: 18.15, doneTasks: [0, 1, 2, 3, 4, 5], mounted: false,
+      banner: ['BEACON LIT', 'BRINEHAVEN LIGHTHOUSE · SECOND OF EIGHT']
     }
   };
 
