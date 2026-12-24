@@ -10,7 +10,9 @@
     doneCount: 0,
     beaconsLit: 0,
     discovered: {},          // landmark id -> true
-    xp: 0
+    xp: 0,
+    parcelDeadline: 0,       // game-clock hour the parcel is due
+    surveyLook: 0            // radians of horizon scanned for a survey
   };
 
   function activeTask() {
@@ -60,6 +62,18 @@
       chain.unshift(node);
     }
     var points = [{ x: fromX, z: fromZ }];
+    // First leg goes to the nearest point ON a road, not cross-country to
+    // the nearest landmark, so the gold line is a route you can follow.
+    var nearRoad = null, nearRoadD = Infinity;
+    EV.ROADS.forEach(function (edge) {
+      var a2 = EV.LANDMARKS[edge[0]], b2 = EV.LANDMARKS[edge[1]];
+      for (var k = 0; k <= 20; k++) {
+        var rp = EV.roadPoint(a2, b2, k / 20);
+        var rd = Math.hypot(rp.x - fromX, rp.z - fromZ);
+        if (rd < nearRoadD) { nearRoadD = rd; nearRoad = rp; }
+      }
+    });
+    if (nearRoad && nearRoadD > 24) points.push(nearRoad);
     for (var i = 0; i < chain.length - 1; i++) {
       var a = EV.LANDMARKS[chain[i]], b = EV.LANDMARKS[chain[i + 1]];
       for (var s = 1; s <= 14; s++) points.push(EV.roadPoint(a, b, s / 14));
@@ -129,8 +143,12 @@
       }
     }
     if (task.kind === 'survey' &&
-        Math.hypot(player.x - target.x, player.z - target.z) < 20) {
-      return { label: 'Press E — survey from ' + target.name, task: task };
+        Math.hypot(player.x - target.x, player.z - target.z) < 22) {
+      var pct = Math.min(100, Math.round(EV.quest.surveyLook / (Math.PI * 1.6) * 100));
+      return { label: pct > 0
+        ? 'Surveying ' + target.name + ' — keep turning to scan the horizon (' + pct + '%)'
+        : 'Drag the mouse to scan the whole horizon from ' + target.name,
+        task: task, survey: true };
     }
     if (task.kind === 'delivery') {
       var from = EV.LANDMARKS[task.from];

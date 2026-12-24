@@ -69,7 +69,7 @@
   var player = {
     x: EV.START.x, z: EV.START.z, y: 0, vy: 0,
     heading: EV.START.heading, speed: 0, hp: 100, stamina: 100,
-    mounted: false, grounded: true, stepAcc: 0
+    mounted: false, grounded: true, stepAcc: 0, exhausted: false
   };
   var cartState = { x: EV.START.x + 14, z: EV.START.z + 8, heading: 0.9, speed: 0 };
   var cam = { yaw: EV.START.heading, pitch: 0.36, dist: 34 };
@@ -102,6 +102,14 @@
   }
 
   function announceTask(task, next) {
+    if (task.kind === 'delivery' && EV.quest.parcelDeadline) {
+      var nowHours = clock.day * 24 + clock.hour;
+      if (nowHours <= EV.quest.parcelDeadline) {
+        EV.quest.xp += 50;
+        setTimeout(function () { EV.showToast('Delivered in time: +50 XP bonus.', 3); }, 500);
+      }
+      EV.quest.parcelDeadline = 0;
+    }
     if (task.kind === 'beacon') EV.soundBeacon(); else EV.soundTaskDone();
     EV.showToast('Task complete: ' + task.title +
       '  (' + EV.quest.doneCount + ' / ' + EV.TASKS.length + ')', 4.2);
@@ -129,7 +137,9 @@
       cartState.heading = player.heading; cartState.speed = 0;
       var d = dirOf(player.heading);
       player.x += d.x * 5; player.z += d.z * 5;
-      player.speed = 0;
+      var clamped = collide(player.x, player.z);
+      player.x = clamped.x; player.z = clamped.z;
+      player.speed = Math.abs(cartState.speed) * 0.45;
       EV.showToast('You hop down from the wind-cart.', 2.2);
     } else if (Math.hypot(player.x - cartState.x, player.z - cartState.z) < 13) {
       player.mounted = true;
@@ -148,11 +158,21 @@
       document.getElementById('map-overlay').hidden = !mapOpen;
       if (mapOpen) { refreshRoute(); EV.drawWorldMap(player, route); EV.refreshJournal(); }
     }
-    if (code === 'KeyE') {
+    if (code === 'KeyP' && !mapOpen) {
+      var names = Object.keys(EV.PHOTO_SCENES);
+      EV.photoIndex = ((EV.photoIndex || -1) + 1) % names.length;
+      applyShotScene(names[EV.photoIndex], true);
+      EV.staging = false;
+      EV.showToast('Photo mode: ' + names[EV.photoIndex] + ' viewpoint (P for next)', 2.6);
+    }
+    if (code === 'KeyE' && !mapOpen) {
       var offer = EV.interactOffer(player);
-      if (offer && !player.mounted) {
+      if (offer && !offer.survey) {
         if (offer.pickup) {
           EV.quest.carrying = offer.task.id;
+          var dueRoute = EV.plotRoute(player.x, player.z, offer.task.target);
+          EV.quest.parcelDeadline = clock.day * 24 + clock.hour +
+            dueRoute.metres / 520;   // about 31 km/h by road, with slack
           EV.showToast('Parcel aboard. Deliver it to ' +
             EV.LANDMARKS[offer.task.target].name + ' — road or shortcut?', 4);
           EV.soundDiscover();
@@ -189,8 +209,13 @@
       var d = Math.hypot(wx - lm.x, wz - lm.z);
       if (d < bestD) { bestD = d; best = lm; }
     });
+    if (best && EV.quest.carrying !== null) {
+      EV.showToast('Parcel aboard: fast travel would break the delivery. Ride it there.', 3.6);
+      return;
+    }
     if (best) {
       player.x = best.x + 16; player.z = best.z + 14; player.speed = 0;
+      cartState.x = player.x + 9; cartState.z = player.z + 7; cartState.speed = 0;
       if (player.mounted) { cartState.x = player.x; cartState.z = player.z; }
       mapOpen = false;
       document.getElementById('map-overlay').hidden = true;
@@ -200,15 +225,29 @@
   });
 
   function collide(x, z) {
-    for (var i = 0; i < EV.colliders.length; i++) {
-      var c = EV.colliders[i];
+    var hit = false;
+    function pushOut(c) {
       var dx = x - c.x, dz = z - c.z;
       var d = Math.hypot(dx, dz);
       if (d < c.r && d > 0.001) {
         x = c.x + dx / d * c.r;
         z = c.z + dz / d * c.r;
+        hit = true;
       }
     }
+    // Structures block you on the ground; a good jump clears low walls,
+    // and trunks and boulders from the scatter grid are solid too.
+    if (player.y - groundAt(x, z) < 5.5) {
+      for (var i = 0; i < EV.colliders.length; i++) pushOut(EV.colliders[i]);
+      var cx = Math.round(x / 24), cz = Math.round(z / 24);
+      for (var gx = -1; gx <= 1; gx++) {
+        for (var gz = -1; gz <= 1; gz++) {
+          var cell = EV.propColliders[(cx + gx) + ':' + (cz + gz)];
+          if (cell) cell.forEach(pushOut);
+        }
+      }
+    }
+    collide.hit = hit;
     var lim = EV.WORLD_HALF - 18;
     x = Math.max(-lim, Math.min(lim, x));
     z = Math.max(-lim, Math.min(lim, z));
@@ -224,17 +263,19 @@
     var ground = groundAt(player.x, player.z);
     var inWater = ground < EV.WATER_LEVEL - 0.4;
     var slope = EV.slopeAt(player.x, player.z);
-    var wantSprint = axes.sprint && player.stamina > 2 && mag > 0;
+    if (player.stamina <= 0) player.exhausted = true;
+    if (player.exhausted && player.stamina > 50) player.exhausted = false;
+    var wantSprint = axes.sprint && !player.exhausted && player.stamina > 2 && mag > 0;
     var topSpeed = inWater ? 3.4 : (wantSprint ? 12.6 : 7.6);
-    topSpeed *= Math.max(0.42, 1 - slope * 0.34);
+    topSpeed *= Math.max(0.55, 1 - slope * 0.18);
     if (mag > 0) {
       mx /= mag; mz /= mag;
       var targetHeading = Math.atan2(mx, -mz);
       var turn = ((targetHeading - player.heading + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
       player.heading += turn * Math.min(1, dt * 9);
       player.speed += (topSpeed - player.speed) * Math.min(1, dt * 3.4);
-      if (wantSprint) player.stamina = Math.max(0, player.stamina - dt * 17);
-      else player.stamina = Math.min(100, player.stamina + dt * 9);
+      if (wantSprint) player.stamina = Math.max(0, player.stamina - dt * 11);
+      else player.stamina = Math.min(100, player.stamina + dt * (player.exhausted ? 4 : 9));
     } else {
       player.speed += (0 - player.speed) * Math.min(1, dt * 5.5);
       player.stamina = Math.min(100, player.stamina + dt * 13);
@@ -254,9 +295,14 @@
     }
     player.vy -= 30 * dt;
     player.y += player.vy * dt;
-    var floor = groundAt(player.x, player.z);
+    var floor = EV.surfaceAt(player.x, player.z);
     if (player.y <= floor) {
       if (!player.grounded && player.vy < -7) { EV.soundLand(); puffDust(player.x, floor + 0.4, player.z, 4, 1.4); }
+      if (!player.grounded && player.vy < -17) {
+        var hurt = Math.round((-player.vy - 17) * 1.6);
+        player.hp = Math.max(12, player.hp - hurt);
+        EV.showToast('Hard landing: -' + hurt + ' HP. The valley is not soft.', 3);
+      }
       player.y = floor; player.vy = 0; player.grounded = true;
     }
     if (player.speed > 1.5 && player.grounded) {
@@ -273,7 +319,10 @@
     var ground = groundAt(player.x, player.z);
     var slope = EV.slopeAt(player.x, player.z);
     var inWater = ground < EV.WATER_LEVEL - 0.4;
-    var topSpeed = inWater ? 4 : Math.max(7.5, 17.5 - slope * 9);
+    var onRoad = EV.isOnRoad(player.x, player.z);
+    var topSpeed = inWater && !onRoad ? 4
+      : (onRoad ? 17.5 : 10.5) - Math.max(0, slope - 0.25) * 11;
+    topSpeed = Math.max(3.2, topSpeed);
     if (axes.forward > 0) player.speed += dt * 6.2;
     else if (axes.forward < 0) player.speed -= dt * (player.speed > 0.5 ? 13 : 4.5);
     else player.speed -= player.speed * dt * 0.55;
@@ -283,14 +332,26 @@
     var d = dirOf(player.heading);
     var nx = player.x + d.x * player.speed * dt;
     var nz = player.z + d.z * player.speed * dt;
-    if (groundAt(nx, nz) - ground > 4.6) {
-      player.speed *= 0.4;
-      EV.showToast('Too steep for the wind-cart. Find the road, or go on foot.', 2.4);
-      nx = player.x; nz = player.z;
+    var aheadSlope = (groundAt(player.x + d.x * 9, player.z + d.z * 9) -
+      groundAt(player.x - d.x * 9, player.z - d.z * 9)) / 18;
+    if (aheadSlope > 0.85 && player.speed > 3) {
+      player.speed = Math.max(2.6, player.speed - dt * 16);
+      if (Math.random() < dt * 0.5) {
+        EV.showToast('Too steep for the wind-cart. Find the road, or go on foot.', 2.4);
+      }
     }
     var fixed = collide(nx, nz);
     player.x = fixed.x; player.z = fixed.z;
-    player.y = groundAt(player.x, player.z);
+    if (collide.hit && Math.abs(player.speed) > 7 && !player.crashCooldown) {
+      EV.showToast('Crash! The cart shudders to a halt.', 2.2);
+      EV.soundLand();
+      player.speed *= 0.18;
+      player.crashCooldown = 1.2;
+    } else if (collide.hit) {
+      player.speed *= 0.92;
+    }
+    if (player.crashCooldown > 0) player.crashCooldown -= dt;
+    player.y = EV.surfaceAt(player.x, player.z);
     player.grounded = true;
     cartState.x = player.x; cartState.z = player.z;
     cartState.heading = player.heading; cartState.speed = player.speed;
@@ -455,6 +516,20 @@
     if (EV.gameStarted && !mapOpen) {
       if (player.mounted) stepCart(dt, axes); else stepOnFoot(dt, axes);
       EV.checkQuestProximity(player, announceTask);
+      player.hp = Math.min(100, player.hp + dt * 0.55);
+      var surveyTask = EV.activeTask();
+      if (surveyTask && surveyTask.kind === 'survey') {
+        var st = EV.LANDMARKS[surveyTask.target];
+        if (Math.hypot(player.x - st.x, player.z - st.z) < 22) {
+          EV.quest.surveyLook += Math.abs(EV.input.lookDX) * 0.0052;
+          if (EV.quest.surveyLook >= Math.PI * 1.6) {
+            EV.quest.surveyLook = 0;
+            EV.completeTask(surveyTask, announceTask);
+          }
+        } else {
+          EV.quest.surveyLook = Math.max(0, EV.quest.surveyLook - dt * 0.4);
+        }
+      }
     }
     routeTimer -= dt;
     if (routeTimer <= 0) { routeTimer = 1.4; refreshRoute(); }
@@ -476,8 +551,8 @@
   }
   EV.stepGame = stepGame;
 
-  function applyShotScene(name) {
-    var s = EV.SHOT_SCENES[name];
+  function applyShotScene(name, forPhoto) {
+    var s = EV.PHOTO_SCENES[name];
     if (!s) return;
     EV.gameStarted = true;
     document.getElementById('title-card').hidden = true;
@@ -497,7 +572,7 @@
       cartState.heading = player.heading;
     }
     // Complete the staged tasks for real, so counters and beams agree.
-    var doneIds = Array.isArray(s.doneTasks) ? s.doneTasks
+    var doneIds = forPhoto ? [] : Array.isArray(s.doneTasks) ? s.doneTasks
       : Array.from({ length: s.doneTasks || 0 }, function (_, i) { return i; });
     doneIds.forEach(function (id) { EV.completeTask(EV.TASKS[id], null); });
     (s.litBeacons || []).forEach(function (id) { EV.setBeaconLit(id, true); });
@@ -506,21 +581,22 @@
         EV.quest.discovered[lm.id] = true;
       }
     });
-    refreshRoute();
-    if (s.routeTarget !== undefined) {
-      route = EV.plotRoute(player.x, player.z, s.routeTarget);
+    if (s.carrying && !forPhoto) {
+      var active = EV.activeTask();
+      if (active) EV.quest.carrying = active.id;
     }
-    if (s.openMap) {
+    refreshRoute();
+    if (s.openMap && !forPhoto) {
       mapOpen = true;
       document.getElementById('map-overlay').hidden = false;
       EV.refreshJournal();
     }
-    if (s.banner) EV.showBanner(s.banner[0], s.banner[1], 30);
+    if (s.banner && !forPhoto) EV.showBanner(s.banner[0], s.banner[1], 30);
     // Settle camera and HUD in one frame, then hold the pose for the shutter.
     if (s.mounted) EV.keys.KeyW = true;
     for (var f = 0; f < 24; f++) stepGame(1 / 30);
     EV.keys = {};
-    if (s.banner) EV.showBanner(s.banner[0], s.banner[1], 30);
+    if (s.banner && !forPhoto) EV.showBanner(s.banner[0], s.banner[1], 30);
     document.getElementById('controls-hint').textContent =
       'WASD move · SHIFT sprint · E mount / interact · M world map';
     window.__shotReady = name;

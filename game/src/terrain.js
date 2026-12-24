@@ -221,6 +221,39 @@
   }
   EV.buildWaterAndSky = buildWaterAndSky;
 
+  // Road membership grid, sampled along every road ribbon. The cart is fast
+  // on these cells and slow off them, and where a road crosses water its
+  // plank causeway is the surface you actually stand and drive on.
+  var roadCells = null;
+  function buildRoadGrid() {
+    roadCells = {};
+    EV.ROADS.forEach(function (edge) {
+      var a = EV.LANDMARKS[edge[0]], b = EV.LANDMARKS[edge[1]];
+      var steps = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 7);
+      for (var i = 0; i <= steps; i++) {
+        var p = roadPoint(a, b, i / steps);
+        roadCells[Math.round(p.x / 11) + ':' + Math.round(p.z / 11)] = true;
+      }
+    });
+  }
+  function isOnRoad(x, z) {
+    if (!roadCells) buildRoadGrid();
+    var cx = Math.round(x / 11), cz = Math.round(z / 11);
+    for (var i = -1; i <= 1; i++) {
+      for (var j = -1; j <= 1; j++) {
+        if (roadCells[(cx + i) + ':' + (cz + j)]) return true;
+      }
+    }
+    return false;
+  }
+  EV.isOnRoad = isOnRoad;
+  function surfaceAt(x, z) {
+    var h = heightAt(x, z);
+    if (h < EV.WATER_LEVEL + 1.1 && isOnRoad(x, z)) return EV.WATER_LEVEL + 1.1;
+    return h;
+  }
+  EV.surfaceAt = surfaceAt;
+
   EV.buildTerrainMesh = buildTerrainMesh;
   EV.buildRoadRibbons = buildRoadRibbons;
 })();

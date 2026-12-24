@@ -14,8 +14,8 @@
     { name: 'Frostpine Reach', cx: -600, cz: -600, biome: 'snowpine', weather: 'Snow flurries', ground: 0xdfe9ee, accent: 0x2e5d4f },
     { name: 'Stonewatch Highlands', cx: 0, cz: -600, biome: 'highland', weather: 'High wind', ground: 0x9aa578, accent: 0x6b7050 },
     { name: 'Emberpeak Caldera', cx: 600, cz: -600, biome: 'volcano', weather: 'Ash drift', ground: 0x6e5548, accent: 0xe4573d },
-    { name: 'Mistwood Forest', cx: -600, cz: 0, biome: 'forest', weather: 'Low mist', ground: 0x5d8a4e, accent: 0x2f5d33 },
-    { name: 'Heartfields', cx: 0, cz: 0, biome: 'farmland', weather: 'Clear', ground: 0x74a352, accent: 0xd9a441 },
+    { name: 'Mistwood Forest', cx: -600, cz: 0, biome: 'forest', weather: 'Low mist', ground: 0x527f42, accent: 0x2f5d33 },
+    { name: 'Heartfields', cx: 0, cz: 0, biome: 'farmland', weather: 'Clear', ground: 0x67984a, accent: 0xd9a441 },
     { name: 'Sunscar Desert', cx: 600, cz: 0, biome: 'desert', weather: 'Heat haze', ground: 0xd6b274, accent: 0xc46a2d },
     { name: 'Brinehaven Coast', cx: -600, cz: 600, biome: 'coast', weather: 'Sea breeze', ground: 0xd8c491, accent: 0x2d7ea6 },
     { name: 'Lake Mirren', cx: 0, cz: 600, biome: 'lake', weather: 'Glass calm', ground: 0x7fae62, accent: 0x3d9db8 },
@@ -124,7 +124,33 @@
     tasks.forEach(function (t, i) { t.id = i; t.done = false; });
     return tasks;
   }
-  EV.TASKS = buildThirtySixTasks();
+  // Order the 36 tasks as one journey: start at Embervale Village and always
+  // take the nearest next task, so the journal tours district by district
+  // instead of zig-zagging across the valley. The village beacon is first:
+  // it stands 80 m from where every traveler wakes up.
+  function orderTasksAsJourney(tasks) {
+    var remaining = tasks.slice();
+    var ordered = [];
+    var here = EV.LANDMARKS[8];
+    var first = remaining.filter(function (t) { return t.kind === 'beacon' && t.target === 8; })[0];
+    ordered.push(first);
+    remaining.splice(remaining.indexOf(first), 1);
+    while (remaining.length) {
+      var best = null, bestD = Infinity;
+      remaining.forEach(function (t) {
+        var anchor = EV.LANDMARKS[t.kind === 'delivery' ? t.from : t.target];
+        var d = Math.hypot(anchor.x - here.x, anchor.z - here.z);
+        if (t.kind === 'beacon') d *= 0.82;   // beacons pull the tour outward
+        if (d < bestD) { bestD = d; best = t; }
+      });
+      ordered.push(best);
+      remaining.splice(remaining.indexOf(best), 1);
+      here = EV.LANDMARKS[best.target];
+    }
+    ordered.forEach(function (t, i) { t.id = i; });
+    return ordered;
+  }
+  EV.TASKS = orderTasksAsJourney(buildThirtySixTasks());
 
   EV.NPC_NAMES = ['Mara the ferryman', 'Old Tobin', 'Sister Wren', 'Bram the smith',
     'Pell the mapmaker', 'Aunt Sable', 'Kito the runner', 'Mother Lume',

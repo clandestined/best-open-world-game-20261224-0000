@@ -74,7 +74,15 @@
       el('quest-kind').textContent = task.kind.toUpperCase() + ' TASK · ' +
         (EV.quest.doneCount + 1) + ' OF ' + EV.TASKS.length;
       el('quest-title').textContent = task.title;
-      el('quest-detail').textContent = task.detail;
+      var detail = task.detail;
+      if (task.kind === 'delivery' && EV.quest.carrying === task.id &&
+          EV.quest.parcelDeadline) {
+        var left = EV.quest.parcelDeadline - (clock.day * 24 + clock.hour);
+        detail += left > 0
+          ? ' Parcel due in ' + Math.max(1, Math.round(left * 60)) + ' game-minutes for a bonus.'
+          : ' The parcel is late; deliver it anyway.';
+      }
+      el('quest-detail').textContent = detail;
       el('quest-progress').textContent =
         'Beacons ' + EV.quest.beaconsLit + ' / ' + EV.SCOPE.beacons +
         ' · Tasks ' + EV.quest.doneCount + ' / ' + EV.TASKS.length +

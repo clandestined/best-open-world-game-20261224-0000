@@ -16,6 +16,7 @@
     geo.ball(body, 0.86, 0xf0c8a0, 0, 4.65, 0);                      // head
     var hood = geo.cone(body, 1.25, 2.1, 0x24565a, 0, 5.55, -0.18, 10);
     hood.rotation.x = 0.22;
+    geo.cyl(body, 1.55, 1.65, 0.22, 0xd9a441, 0, 5.05, 0.1, 12);   // wide hat brim
     var scarf = geo.box(body, 1.7, 0.5, 1.7, 0xe4573d, 0, 4.05, 0);
     scarf.rotation.x = 0.12;
     EV.scarfTail = geo.box(body, 0.62, 2.1, 0.22, 0xd6452c, 0.55, 3.1, -0.95);
@@ -46,6 +47,7 @@
     EV.lanternLight.position.set(0, 3.4, 0);
     g.add(EV.lanternLight);
     EV.travelerBody = body;
+    g.scale.setScalar(1.18);
     return g;
   }
 

@@ -7,6 +7,7 @@
   EV.animated = [];        // {object, kind} windmill blades, lighthouse beam...
   EV.beaconMeshes = {};    // landmark id -> {beam, flame, light}
   EV.placedCounts = { trees: 0, rocks: 0, houses: 0, lamps: 0 };
+  EV.propColliders = {};   // 24 m grid of tree/rock colliders
 
   var seed = 1234567;
   function rand() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -51,7 +52,7 @@
   function scatterVegetation(scene) {
     var spots = { pine: [], oak: [], palm: [], cactus: [], dead: [], rock: [], crystal: [] };
     var tries = 0;
-    while (tries < 9000) {
+    while (tries < 5400) {
       tries++;
       var x = rand() * 1760 - 880, z = rand() * 1760 - 880;
       var h = groundY(x, z);
@@ -70,9 +71,9 @@
       var biome = EV.districtAt(x, z).biome;
       var roll = rand();
       if (biome === 'snowpine' || biome === 'forest' || biome === 'highland') {
-        if (roll < 0.78) spots.pine.push([x, h, z]);
+        if (roll < 0.62) spots.pine.push([x, h, z]);
       } else if (biome === 'farmland' || biome === 'lake') {
-        if (roll < 0.4) spots.oak.push([x, h, z]);
+        if (roll < 0.24) spots.oak.push([x, h, z]);
       } else if (biome === 'coast') {
         if (roll < 0.45) spots.palm.push([x, h, z]);
         else if (roll < 0.55) spots.oak.push([x, h, z]);
@@ -109,9 +110,26 @@
     instanced(new THREE.CylinderGeometry(0.3, 0.45, 7, 6), 0x9a7a4a, spots.palm, treePlace(0.9, 1.4, 3.5));
     instanced(new THREE.ConeGeometry(3.8, 1.6, 8), 0x3f9e5f, spots.palm, treePlace(0.9, 1.4, 7.4));
     instanced(new THREE.CylinderGeometry(0.55, 0.7, 4.6, 8), 0x4e8a5a, spots.cactus, treePlace(0.8, 1.5, 2.3));
+    instanced(new THREE.CylinderGeometry(0.34, 0.4, 2.2, 7), 0x57975f, spots.cactus,
+      function (d, p, i) {
+        var sc = 0.8 + ((i * 37) % 10) / 10 * 0.7;
+        d.position.set(p[0] + 0.95 * sc, p[1] + 3.1 * sc, p[2]);
+        d.rotation.set(0, (i * 2.39) % 6.28, -0.5);
+        d.scale.set(sc, sc, sc);
+      });
     instanced(new THREE.CylinderGeometry(0.12, 0.4, 6.5, 5), 0x4a3a30, spots.dead, treePlace(0.8, 1.5, 3.2));
     instanced(new THREE.IcosahedronGeometry(1.7, 0), 0x8a7f72, spots.rock, treePlace(0.5, 2.1, 0.7));
     instanced(new THREE.OctahedronGeometry(1.5), 0x7fd8e8, spots.crystal, treePlace(0.7, 1.8, 1.4));
+    // Big scatter is solid: register trunks and boulders in a coarse grid
+    // so collision stays cheap with thousands of props in the world.
+    [['pine', 1.0], ['oak', 1.1], ['palm', 0.9], ['dead', 0.9], ['rock', 1.7]]
+      .forEach(function (pair) {
+        spots[pair[0]].forEach(function (pt) {
+          var key = Math.round(pt[0] / 24) + ':' + Math.round(pt[2] / 24);
+          (EV.propColliders[key] = EV.propColliders[key] || [])
+            .push({ x: pt[0], z: pt[2], r: pair[1] });
+        });
+      });
     EV.placedCounts.trees = spots.pine.length + spots.oak.length + spots.palm.length +
       spots.cactus.length + spots.dead.length;
     EV.placedCounts.rocks = spots.rock.length + spots.crystal.length;
@@ -131,7 +149,7 @@
     box(g, 1.6 * s, 1.6 * s, 0.25, 0xffd98a, 2.6 * s, 3.6 * s, 4.05 * s);
     box(g, 1.1 * s, 3 * s, 1.1 * s, 0x9a8a7a, 2.8 * s, 8.6 * s, -1.5 * s);
     parent.add(g);
-    EV.colliders.push({ x: x, z: z, r: 6.4 * s });
+    EV.colliders.push({ x: x, z: z, r: 5.1 * s });
     EV.placedCounts.houses++;
     return g;
   }
@@ -508,6 +526,19 @@
       // A carved name stone at every landmark, so arrival feels discovered.
       var stone = box(g, 5.4, 3.2, 1, 0x9a8a72, 10, 1.6, 12, -0.6);
       stone.rotation.x = -0.12;
+      // A signpost where the road meets the landmark, boards pointing
+      // along each road out of here: navigation you can read in the world.
+      var sign = new THREE.Group();
+      sign.position.set(lm.x - 14, groundY(lm.x - 14, lm.z - 12), lm.z - 12);
+      cyl(sign, 0.28, 0.38, 6.4, 0x5d422a, 0, 3.2, 0, 7);
+      EV.roadNeighbours(lm.id).slice(0, 3).forEach(function (nextId, bi) {
+        var n = EV.LANDMARKS[nextId];
+        var board = box(sign, 4.6, 0.95, 0.28, bi % 2 ? 0xa87e4e : 0x8a6238, 0, 5.6 - bi * 1.25, 0);
+        board.rotation.y = Math.atan2(n.x - lm.x, n.z - lm.z) + Math.PI / 2;
+        board.position.x = Math.sin(board.rotation.y) * 1.4;
+        board.position.z = Math.cos(board.rotation.y) * 1.4;
+      });
+      scene.add(sign);
       if (lm.beacon) buildBeacon(scene, lm);
       buildLamp(scene, lm.x + 16, lm.z - 10);
       buildLamp(scene, lm.x - 15, lm.z + 13);

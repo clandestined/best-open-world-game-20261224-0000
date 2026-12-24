@@ -193,9 +193,9 @@
       EV.quest.doneCount + ' / ' + EV.TASKS.length;
     // Show the active task plus its neighbours so the journal reads as a
     // journey, with the full 36 counted in the header.
-    var start = Math.max(0, Math.min(EV.TASKS.length - 14, (task ? task.id : 35) - 3));
+    var start = Math.max(0, Math.min(EV.TASKS.length - 10, (task ? task.id : 35) - 3));
     var html = '';
-    for (var i = start; i < Math.min(EV.TASKS.length, start + 14); i++) {
+    for (var i = start; i < Math.min(EV.TASKS.length, start + 10); i++) {
       var t = EV.TASKS[i];
       var cls = t.done ? 'done' : (task && t.id === task.id ? 'active' : '');
       var mark = t.done ? '✓ ' : (task && t.id === task.id ? '➤ ' : '· ');

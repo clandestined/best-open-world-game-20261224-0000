@@ -19,15 +19,20 @@ https://make.fun/bounty/best-open-world-game-20261224-0000
   stamina, SPACE jumps. Movement has weight: acceleration, slope slowdown,
   steep-rock refusal, swimming pace in the lake and sea.
 - **Wind-cart:** press E beside the cart to mount. W sails, A/D steer.
-  Fast on roads and salt, hopeless on steep rock, so route choice matters.
+  Fast on roads, slow cross-country, refused by steep rock, and it
+  crashes to a halt against houses and boulders, so route choice matters.
+  Press P for photo mode viewpoints.
 - **Navigate:** compass strip with a task marker, round minimap with the
   plotted gold road route, and a full parchment world map (M) painted from
   the same height field as the 3D terrain — 9 district names, all 24
   landmarks labelled, task journal beside it. Lit beacons are fast travel:
   click one on the map.
-- **Tasks:** light 8 beacons, recover 12 relics glinting off-route, deliver
-  8 parcels (road or shortcut?), survey the valley from 8 named places.
-  Discovering a landmark pays XP; villagers greet you by name.
+- **Tasks:** 36 in one journey that tours district by district from the
+  village beacon: light 8 beacons, recover 12 relics glinting off-route,
+  deliver 8 parcels against a due time (road or shortcut?), and survey
+  the valley from 8 named places by scanning the whole horizon.
+  Discovering a landmark pays XP; villagers greet you by name. About
+  2,200 trees and 1,600 rocks fill the valley, and trunks are solid.
 - **World:** day cycle with dusk lantern light, drifting clouds, bird
   flocks, bobbing harbor boats, a turning windmill and lighthouse beam,
   waterfall, lava caldera, procedural wind and valley theme (N mutes).
@@ -42,7 +47,7 @@ https://make.fun/bounty/best-open-world-game-20261224-0000
 - `game/src/quests.js` — task flow, Dijkstra route plotting, relic glows, discovery
 - `game/src/map-ui.js` — minimap and parchment world map from the height field
 - `game/src/hud.js` / `input.js` / `audio.js` — compass and bars, keyboard+mouse, procedural sound
-- `game/src/screenshot-staging.js` — `?shot=cover|map|cart|beacon` real playable moments
+- `game/src/photo-mode.js` — photo mode (P) and `?shot=` scenes: real playable moments
 - `game/src/main.js` — movement physics, camera, day cycle, task flow
 
 Serve locally with `node serve.ts`, then open http://localhost:8080.
