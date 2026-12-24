@@ -267,13 +267,19 @@
     var mz = camDir.z * axes.forward + right.z * axes.strafe;
     var mag = Math.hypot(mx, mz);
     var ground = groundAt(player.x, player.z);
-    var inWater = ground < EV.WATER_LEVEL - 0.4;
+    // Standing on the causeway plank is not swimming, even over deep water.
+    var inWater = ground < EV.WATER_LEVEL - 0.4 &&
+      EV.surfaceAt(player.x, player.z) < EV.WATER_LEVEL;
     var slope = EV.slopeAt(player.x, player.z);
     if (player.stamina <= 0) player.exhausted = true;
     if (player.exhausted && player.stamina > 50) player.exhausted = false;
     var wantSprint = axes.sprint && !player.exhausted && player.stamina > 0 && mag > 0;
     var topSpeed = inWater ? 3.4 : (wantSprint ? 12.6 : 7.6);
-    topSpeed *= Math.max(0.55, 1 - slope * 0.18);
+    // Feet obey the mountain too: steep rock slows a climb to a scramble,
+    // so the road and the cart keep their reason to exist.
+    topSpeed *= slope > 1.0 ? 0.18
+      : slope > 0.55 ? Math.max(0.3, 1 - (slope - 0.55) * 1.1)
+      : Math.max(0.55, 1 - slope * 0.18);
     if (mag > 0) {
       mx /= mag; mz /= mag;
       var targetHeading = Math.atan2(mx, -mz);
