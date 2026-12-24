@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMBERVALE — 9 Districts, 24 Landmarks, 36 Tasks</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<canvas id="game" aria-label="Embervale, an open world you cross on foot or by wind-cart"></canvas>
+
+<div id="vignette"></div>
+
+<header id="compass-wrap" aria-hidden="true">
+  <canvas id="compass" width="640" height="44"></canvas>
+</header>
+
+<aside id="quest-tracker">
+  <div id="quest-kind">MAIN TASK</div>
+  <div id="quest-title">Light the Embervale beacons</div>
+  <div id="quest-detail">Follow the gold route to the marked landmark.</div>
+  <div id="quest-progress">Beacons lit 0 / 8</div>
+</aside>
+
+<aside id="minimap-wrap">
+  <canvas id="minimap" width="232" height="232"></canvas>
+  <div id="minimap-label">EMBERVALE</div>
+</aside>
+
+<section id="status-panel">
+  <div id="district-name">Heartfields</div>
+  <div class="bar-row"><span>HP</span><div class="bar"><i id="hp-fill"></i></div></div>
+  <div class="bar-row"><span>ST</span><div class="bar stamina"><i id="st-fill"></i></div></div>
+  <div id="clock-line">Day 1 · 09:00 · Clear</div>
+</section>
+
+<div id="scope-pill">9 DISTRICTS · 24 LANDMARKS · 36 TASKS · FOOT OR WIND-CART</div>
+<div id="controls-hint">WASD move · SHIFT sprint · SPACE jump · E interact / mount · M map · drag mouse to look</div>
+<div id="interact-prompt" hidden>Press E</div>
+<div id="banner" hidden><strong id="banner-title"></strong><span id="banner-sub"></span></div>
+<div id="toast" hidden></div>
+<div id="speedometer" hidden><strong id="speed-value">0</strong><span>km/h · WIND-CART</span></div>
+
+<section id="map-overlay" hidden>
+  <div id="map-card">
+    <div id="map-head">
+      <div><h1>EMBERVALE</h1><p>9 districts · 24 landmarks · gold line is your plotted route</p></div>
+      <div id="map-legend">
+        <span><i class="dot gold"></i>active task</span>
+        <span><i class="dot teal"></i>beacon</span>
+        <span><i class="dot white"></i>landmark</span>
+        <span><i class="dot red"></i>you</span>
+      </div>
+    </div>
+    <div id="map-body">
+      <canvas id="world-map" width="820" height="640"></canvas>
+      <aside id="task-journal">
+        <h2>TASK JOURNAL <span id="journal-count">0 / 36</span></h2>
+        <ol id="journal-list"></ol>
+        <p id="journal-foot">Roads are fast. Shortcuts over ridges cost stamina. Lit beacons become fast-travel points (click one on this map).</p>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<section id="title-card">
+  <p class="eyebrow">AN OPEN WORLD IN ONE VALLEY</p>
+  <h1>EMBERVALE</h1>
+  <p class="scope-line">9 districts &nbsp;·&nbsp; 24 landmarks &nbsp;·&nbsp; 36 tasks &nbsp;·&nbsp; 8 beacons</p>
+  <p class="blurb">Cross snowpine, desert, harbor and caldera on foot or by wind-cart.
+     Light every beacon before the Ember Festival, and choose your own route.</p>
+  <button id="start-button" type="button">ENTER THE VALLEY</button>
+  <p class="keys">WASD move · mouse look · SHIFT sprint · E mount the wind-cart · M world map</p>
+</section>
+
+<p id="status" role="status" aria-live="polite"></p>
+
+<script src="./vendor/three.min.js"></script>
+<script src="./src/world-data.js"></script>
+<script src="./src/terrain.js"></script>
+<script src="./src/props.js"></script>
+<script src="./src/character.js"></script>
+<script src="./src/quests.js"></script>
+<script src="./src/map-ui.js"></script>
+<script src="./src/hud.js"></script>
+<script src="./src/input.js"></script>
+<script src="./src/audio.js"></script>
+<script src="./src/screenshot-staging.js"></script>
+<script src="./src/main.js"></script>
+</body>
+</html>
